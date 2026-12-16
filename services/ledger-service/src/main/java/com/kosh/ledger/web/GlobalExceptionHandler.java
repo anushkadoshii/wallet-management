@@ -24,6 +24,8 @@ import com.kosh.ledger.idempotency.IdempotencyKeyReusedException;
 import com.kosh.ledger.service.AccountNotActiveException;
 import com.kosh.ledger.service.AccountNotFoundException;
 import com.kosh.ledger.service.EntryNotFoundException;
+import com.kosh.ledger.service.HoldNotActiveException;
+import com.kosh.ledger.service.HoldNotFoundException;
 import com.kosh.ledger.service.InsufficientFundsException;
 import com.kosh.ledger.service.InvalidAccountException;
 import com.kosh.ledger.service.InvalidEntryException;
@@ -36,7 +38,7 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // 404: the thing in the URL doesn't exist
-    @ExceptionHandler({AccountNotFoundException.class, EntryNotFoundException.class})
+    @ExceptionHandler({AccountNotFoundException.class, EntryNotFoundException.class, HoldNotFoundException.class})
     public ResponseEntity<ApiError> notFound(RuntimeException ex, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
@@ -49,8 +51,8 @@ public class GlobalExceptionHandler {
     }
 
     // 409: the request conflicts with the current state
-    @ExceptionHandler(InvalidStatusChangeException.class)
-    public ResponseEntity<ApiError> badStatusChange(InvalidStatusChangeException ex, HttpServletRequest request) {
+    @ExceptionHandler({InvalidStatusChangeException.class, HoldNotActiveException.class})
+    public ResponseEntity<ApiError> badStatusChange(RuntimeException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 

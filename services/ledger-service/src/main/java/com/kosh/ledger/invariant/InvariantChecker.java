@@ -46,6 +46,17 @@ public class InvariantChecker {
             problems.add("Entry " + row.get("id") + " has " + row.get("postings") + " postings summing to " + row.get("total"));
         }
 
+        // Every account's held equals the sum of its ACTIVE holds
+        List<Map<String, Object>> wrongHeld = jdbc.queryForList("""
+            SELECT b.account_id, b.held, COALESCE(SUM(h.amount), 0) AS active_holds
+            FROM balance b LEFT JOIN hold h ON h.account_id = b.account_id AND h.status = 'ACTIVE'
+            GROUP BY b.account_id, b.held
+            HAVING b.held <> COALESCE(SUM(h.amount), 0)""");
+        for (Map<String, Object> row : wrongHeld) {
+            problems.add("Account " + row.get("account_id") + " has held " + row.get("held")
+                    + " but its active holds sum to " + row.get("active_holds"));
+        }
+
         return problems;
     }
     
