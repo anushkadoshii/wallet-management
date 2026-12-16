@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,7 +46,7 @@ public class LedgerServiceTest {
 
     @BeforeEach
     void setUp() {
-        LedgerProperties properties = new LedgerProperties(OverdraftStrategy.CONDITIONAL);
+        LedgerProperties properties = new LedgerProperties(OverdraftStrategy.CONDITIONAL, Duration.ofMinutes(30));
         TransactionRunner transactions = new TransactionRunner(mock(PlatformTransactionManager.class), properties);
         service = new LedgerService(accounts, balances, entries, properties, transactions);
     }

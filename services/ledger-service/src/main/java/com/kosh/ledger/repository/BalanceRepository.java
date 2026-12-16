@@ -43,4 +43,21 @@ public interface BalanceRepository extends JpaRepository<Balance, UUID> {
         WHERE b.accountId IN :ids 
         ORDER BY b.accountId""")
     List<Balance> findAllForUpdate(@Param("ids") Collection<UUID> ids);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+        UPDATE balance
+        SET held = held + :amount, version = version + 1, updated_at = now()
+        WHERE account_id = :accountId
+        AND posted - held >= :amount""", nativeQuery = true)
+    int placeHold(@Param("accountId") UUID accountId, @Param("amount") long amount);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+                UPDATE balance
+                SET held = held - :amount, version = version + 1, updated_at = now()
+                WHERE account_id = :accountId
+                AND held >= :amount
+                """, nativeQuery = true)
+    int releaseHold(@Param("accountId") UUID accountId, @Param("amount") long amount);
 }
