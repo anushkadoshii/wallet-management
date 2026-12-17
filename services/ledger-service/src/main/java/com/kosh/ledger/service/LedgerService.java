@@ -28,18 +28,21 @@ public class LedgerService {
     private final JournalEntryRepository entries;
     private final LedgerProperties properties;
     private final TransactionRunner transactions;
+    private final LimitService limits;
 
     // constructor injection. Spring sees this constructor and passes in the repositories.
     public LedgerService(AccountRepository accounts,
                          BalanceRepository balances,
                          JournalEntryRepository entries,
                          LedgerProperties properties,
-                         TransactionRunner transactions) {
+                         TransactionRunner transactions,
+                         LimitService limits) {
         this.accounts = accounts;
         this.balances = balances;
         this.entries = entries;
         this.properties = properties;
         this.transactions = transactions;
+        this.limits = limits;
     }
 
     public UUID post(EntryRequest req) {
@@ -57,7 +60,7 @@ public class LedgerService {
         }
 
         // Load all accounts in one query and check them.
-        checkAccounts(netByAccount);
+        Map<UUID, Account> accountsById = checkAccounts(netByAccount);
 
         // Save the entry and its postings (the ORIGINAL lines, not the combined ones).
         JournalEntry entry = new JournalEntry(
@@ -73,6 +76,8 @@ public class LedgerService {
             case PESSIMISTIC -> updateBalancesInJava(balances.findAllForUpdate(netByAccount.keySet()), netByAccount);
             case OPTIMISTIC, SERIALIZABLE -> updateBalancesInJava(balances.findAllById(netByAccount.keySet()), netByAccount);
         }
+
+        limits.enforce(netByAccount, accountsById); // Added after Limit Service
 
         return entry.getId();
     }
@@ -144,7 +149,7 @@ public class LedgerService {
         }
     }
 
-    private void checkAccounts(Map<UUID, Long> netByAccount) {
+    private Map<UUID, Account> checkAccounts(Map<UUID, Long> netByAccount) {
         // one query for all ids, then put the results in a map by id.
         Map<UUID, Account> found = new HashMap<>();
         for (Account a : accounts.findAllById(netByAccount.keySet())) {
@@ -164,6 +169,7 @@ public class LedgerService {
                 throw new AccountNotActiveException(id, account.getStatus());
             }
         }
+        return found;
     }
 
     public UUID transfer(String idempotencyKey, UUID fromAccountId, UUID toAccountId, long amount) {

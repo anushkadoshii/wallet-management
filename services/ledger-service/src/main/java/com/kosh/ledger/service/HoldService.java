@@ -1,6 +1,7 @@
 package com.kosh.ledger.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,19 +32,26 @@ public class HoldService {
     private final TransactionRunner transactionRunner;
     private final LedgerProperties ledgerProperties;
 
+    private final FeeService fees;
+    private final LimitService limits;
+
     // Constructor injection: Spring sees this constructor and passes in all six beans.
     public HoldService(HoldRepository holds,
                        BalanceRepository balances,
                        AccountRepository accounts,
                        LedgerService ledgerService,
                        TransactionRunner transactionRunner,
-                       LedgerProperties ledgerProperties) {
+                       LedgerProperties ledgerProperties,
+                       FeeService fees,
+                       LimitService limits) {
         this.holds = holds;
         this.balances = balances;
         this.accounts = accounts;
         this.ledgerService = ledgerService;
         this.transactionRunner = transactionRunner;
         this.ledgerProperties = ledgerProperties;
+        this.fees = fees;
+        this.limits = limits;
     }
 
     public Hold placeHold(String paymentId, UUID walletId, UUID merchantId, long amount) {
@@ -77,6 +85,8 @@ public class HoldService {
                 throw new AccountNotActiveException(merchantId, AccountStatus.CLOSED);
             }
 
+            limits.checkHold(walletId, amount);
+            
             if (balances.placeHold(walletId, amount) == 0) {
                 throw new InsufficientFundsException(walletId, amount);
             }
@@ -95,7 +105,18 @@ public class HoldService {
             // 2. Release first, or the debit below would see the money as still held and fail.
             release(hold.getAccountId(), hold.getAmount());
 
-            // 3. The real money movement: wallet -amount, merchant +amount 
+            // 3. The real money movement: wallet -amount, merchant +(amount - fee), FEE_REVENUE +fee
+            long fee = fees.feeFor(hold.getMerchantAccountId(), amount);
+            UUID feeRevenue = accounts.findByType(AccountType.FEE_REVENUE)
+                    .orElseThrow(() -> new IllegalStateException("FEE_REVENUE account missing")).getId();
+            List<EntryRequest.Line> lines = new ArrayList<>();
+            lines.add(new EntryRequest.Line(hold.getAccountId(), -amount));
+            if (amount - fee != 0) {                                   // zero lines are rejected by validate()
+                lines.add(new EntryRequest.Line(hold.getMerchantAccountId(), amount - fee));
+            }
+            if (fee != 0) {
+                lines.add(new EntryRequest.Line(feeRevenue, fee));
+            }
             EntryRequest req = new EntryRequest(
                 "capture:" + holdId,
                 EntryType.PAYMENT_CAPTURE,
@@ -104,7 +125,7 @@ public class HoldService {
                 null,
                 "api",
                 null,
-                List.of(new EntryRequest.Line(hold.getAccountId(), -amount), new EntryRequest.Line(hold.getMerchantAccountId(), amount)));
+                lines);
             UUID entryId = ledgerService.post(req); // joins THIS transaction (TransactionRunner sees one is open)
 
             // 4. Mark it. The balance queries cleared JPA's memory, so `hold` is detached: save() merges it back.
