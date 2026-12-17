@@ -29,6 +29,7 @@ import com.kosh.ledger.service.HoldNotFoundException;
 import com.kosh.ledger.service.InsufficientFundsException;
 import com.kosh.ledger.service.InvalidAccountException;
 import com.kosh.ledger.service.InvalidEntryException;
+import com.kosh.ledger.service.LimitExceededException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -45,7 +46,7 @@ public class GlobalExceptionHandler {
 
     // 422: a well-formed request, but a business rule says no
     @ExceptionHandler({InsufficientFundsException.class, AccountNotActiveException.class,
-            InvalidEntryException.class, IdempotencyKeyReusedException.class})
+            InvalidEntryException.class, IdempotencyKeyReusedException.class, LimitExceededException.class})
     public ResponseEntity<ApiError> businessRule(RuntimeException ex, HttpServletRequest request) {
         return build(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), request);
     }

@@ -41,6 +41,7 @@ public class LedgerServiceTest {
     @Mock AccountRepository accounts;
     @Mock BalanceRepository balances;
     @Mock JournalEntryRepository entries;
+    @Mock LimitService limits;   // Day 20: limits are tested for real in FeesAndLimitsTest
 
     LedgerService service;
 
@@ -48,7 +49,7 @@ public class LedgerServiceTest {
     void setUp() {
         LedgerProperties properties = new LedgerProperties(OverdraftStrategy.CONDITIONAL, Duration.ofMinutes(30));
         TransactionRunner transactions = new TransactionRunner(mock(PlatformTransactionManager.class), properties);
-        service = new LedgerService(accounts, balances, entries, properties, transactions);
+        service = new LedgerService(accounts, balances, entries, properties, transactions, limits);
     }
 
     // Helper Methods
