@@ -1,5 +1,7 @@
 package com.kosh.ledger.web;
 
+import com.kosh.ledger.idempotency.InvalidIdempotencyKeyException;
+
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -66,7 +68,7 @@ public class GlobalExceptionHandler {
     }
 
     // 400: the request itself is broken
-    @ExceptionHandler({InvalidAccountException.class, MissingRequestHeaderException.class,
+    @ExceptionHandler({InvalidAccountException.class, InvalidIdempotencyKeyException.class, MissingRequestHeaderException.class,
             HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
     public ResponseEntity<ApiError> badRequest(Exception ex, HttpServletRequest request) {
         String message;

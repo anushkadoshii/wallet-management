@@ -1,5 +1,7 @@
 package com.kosh.ledger.web;
 
+import com.kosh.ledger.idempotency.IdempotencyKeys;
+
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,6 +34,7 @@ public class DevTopUpController {
     public ResponseEntity<EntryResponse> topUp(
         @RequestHeader("Idempotency-Key") String idempotencyKey,
         @Valid @RequestBody TopUpRequest req) {
+        IdempotencyKeys.requireValid(idempotencyKey);
         
         UUID id = ledgerService.topUp(idempotencyKey, req.accountId(), req.amount());
         JournalEntry entry = ledgerService.getEntry(id);

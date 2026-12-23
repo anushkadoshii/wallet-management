@@ -1,5 +1,7 @@
 package com.kosh.ledger.web;
 
+import com.kosh.ledger.idempotency.IdempotencyKeys;
+
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,6 +36,7 @@ public class TransferController {
     public ResponseEntity<EntryResponse> transfer(
         @RequestHeader("Idempotency-Key") String idempotencyKey,
         @Valid @RequestBody TransferRequest transferRequest) {
+        IdempotencyKeys.requireValid(idempotencyKey);
 
         IdempotentResult<EntryResponse> result = idempotency.execute(idempotencyKey, transferRequest, EntryResponse.class, () -> {
             UUID id = ledgerService.transfer(idempotencyKey, transferRequest.fromAccountId(), transferRequest.toAccountId(), transferRequest.amount());
